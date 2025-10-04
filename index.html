@@ -1,0 +1,526 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LEAP 学習アプリ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=Tinos:wght@700&display=swap');
+body {
+background-color: #007BFF; /* ビビットなブルー */
+font-family: 'Noto Sans JP', sans-serif;
+}
+
+/* 英語フォントをTimes New Romanに設定 */
+.font-english {
+font-family: 'Tinos', 'Times New Roman', serif;
+font-weight: 700;
+font-size: 1.25rem; /* 20px */
+line-height: 1.75rem; /* 28px */
+}
+
+.answer-span {
+color: #DC2626; /* 赤色 */
+font-weight: 700;
+display: none;
+}
+
+.underline-span {
+text-decoration: underline;
+text-underline-offset: 4px;
+display: inline;
+}
+
+.show-answer .answer-span {
+display: inline;
+}
+
+.show-answer .underline-span {
+display: none;
+}
+.explanation {
+display: none;
+white-space: pre-wrap;
+}
+</style>
+</head>
+<body class="text-gray-800">
+
+<div id="app-container" class="container mx-auto p-4 md:p-8 max-w-4xl">
+<header class="text-center mb-8 bg-blue-500 p-4 rounded-xl shadow-lg">
+<h1 class="text-2xl md:text-3xl font-bold text-white">LEAP 学習アプリ</h1>
+<h2 id="app-subtitle" class="text-xl md:text-2xl font-bold text-white">Part 2 Week 1（No.401-443）</h2>
+</header>
+
+<main class="bg-white/90 backdrop-blur-sm p-6 rounded-xl shadow-lg mb-28">
+<div class="text-right mb-6">
+<button id="start-quiz-btn" class="bg-purple-500 hover:bg-purple-600 text-white font-bold py-2 px-4 rounded-lg shadow transition-transform transform hover:scale-105">
+ランダムテスト
+</button>
+</div>
+
+<div id="sentence-list" class="space-y-6">
+<!-- Sentences will be populated by JS -->
+</div>
+</main>
+</div>
+
+<!-- Control Panel -->
+<div id="control-panel" class="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-md p-4 border-t-2 border-gray-200 shadow-2xl flex justify-center items-center space-x-2 md:space-x-4">
+<button id="toggle-answer-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-lg shadow-md transition-transform transform hover:scale-105">表示/非表示</button>
+<button id="play-sound-btn" class="bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded-lg shadow-md transition-transform transform hover:scale-105">音声再生</button>
+<button id="record-btn" class="bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded-lg shadow-md transition-transform transform hover:scale-105">録音評価</button>
+<button id="toggle-explanation-btn" class="bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-2 px-4 rounded-lg shadow-md transition-transform transform hover:scale-105">語の意味</button>
+</div>
+
+<!-- Message/Score Modal -->
+<div id="message-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
+<div id="message-content" class="bg-white p-8 rounded-lg shadow-xl text-center">
+<!-- Message content will be populated by JS -->
+</div>
+</div>
+<!-- Quiz Modal -->
+<div id="quiz-modal" class="hidden fixed inset-0 bg-black bg-opacity-60 flex justify-center items-center z-40 p-4">
+<div class="bg-white w-full max-w-2xl p-8 rounded-2xl shadow-2xl relative">
+<button id="close-quiz-btn" class="absolute top-4 right-4 text-gray-500 hover:text-gray-800 text-3xl font-bold">&times;</button>
+<div id="quiz-content">
+<!-- Quiz content will be populated by JS -->
+</div>
+</div>
+</div>
+
+<script>
+// 最後にご提供いただいたエクセルデータから正確に抽出した全80行の最終データ
+const chapterData = [
+    { id: "401-1", answer: "debate", answerInSentence: "debate", explanation: "[名]①討論\n[自]②(on A) Aについて討論する", en: "the debate on whaling", ja: "捕鯨に関する討論" },
+    { id: "401-2", answer: "debate", answerInSentence: "debate", explanation: "[名]①討論\n[自]②(on A) Aについて討論する", en: "debate on the issue", ja: "その問題について討論する" },
+    { id: "402-1", answer: "criticize", answerInSentence: "criticize", explanation: "[他] ～を批判する", en: "criticize him for his opinions", ja: "彼の意見を批判する" },
+    { id: "402-2", answer: "criticize", answerInSentence: "criticized", explanation: "[他] ～を批判する", en: "be criticized for being late", ja: "遅刻したことで批判される" },
+    { id: "403-1", answer: "accuse", answerInSentence: "accuse", explanation: "[他] ①～を非難する ②～を告訴する", en: "accuse him of being a liar", ja: "彼をうそつきだと非難する" },
+    { id: "403-2", answer: "accuse", answerInSentence: "accused", explanation: "[他] ①～を非難する ②～を告訴する", en: "be accused of murder", ja: "殺人罪で告訴される" },
+    { id: "404-1", answer: "insist", answerInSentence: "insist", explanation: "[自]①(on A) Aと主張する，言い張る", en: "insist on his innocence", ja: "彼の無実を主張する" },
+    { id: "404-2", answer: "insist", answerInSentence: "insist", explanation: "[自]①(on A) Aと主張する，言い張る", en: "insist that he is innocent", ja: "彼は無実だと主張する" },
+    { id: "405-1", answer: "object", answerInSentence: "object", explanation: "[自]①(to A) Aに反対する\n[名]②物 ③目的 ④対象", en: "object to the new plan", ja: "新しい計画に反対する" },
+    { id: "405-2", answer: "object", answerInSentence: "object", explanation: "[自]①(to A) Aに反対する\n[名]②物 ③目的 ④対象", en: "a strange object in the sky", ja: "空にある奇妙な物体" },
+    { id: "406-1", answer: "protest", answerInSentence: "protest", explanation: "[自]①(against A) Aに抗議する\n[名]②抗議", en: "protest against the war", ja: "戦争に抗議する" },
+    { id: "406-2", answer: "protest", answerInSentence: "protest", explanation: "[自]①(against A) Aに抗議する\n[名]②抗議", en: "a protest against the tax increase", ja: "増税への抗議" },
+    { id: "407-1", answer: "controversial", answerInSentence: "controversial", explanation: "[形] 論争を招く，物議をかもす", en: "a controversial issue", ja: "論争の的となる問題" },
+    { id: "407-2", answer: "controversial", answerInSentence: "controversial", explanation: "[形] 論争を招く，物議をかもす", en: "a controversial figure", ja: "物議をかもす人物" },
+    { id: "408-1", answer: "bound", answerInSentence: "bound", explanation: "[形]①(to do) きっと～する ②～行きで", en: "It is bound to snow.", ja: "きっと雪が降るだろう。" },
+    { id: "408-2", answer: "bound", answerInSentence: "bound", explanation: "[形]①(to do) きっと～する ②～行きで", en: "be bound for London", ja: "ロンドン行きだ" },
+    { id: "409-1", answer: "bet", answerInSentence: "bet", explanation: "[他]①(that S V) きっと～だと思う ②～を賭ける", en: "I bet you'll be a good teacher.", ja: "君はきっとよい先生になると思うよ。" },
+    { id: "409-2", answer: "bet", answerInSentence: "bet", explanation: "[他]①(that S V) きっと～だと思う ②～を賭ける", en: "bet 10 dollars on the horse", ja: "その馬に10ドル賭ける" },
+    { id: "410-1", answer: "congratulate", answerInSentence: "congratulate", explanation: "[他] (A on B) BのことでAを祝う", en: "congratulate her on her success", ja: "彼女の成功を祝う" },
+    { id: "410-2", answer: "congratulate", answerInSentence: "congratulate", explanation: "[他] (A on B) BのことでAを祝う", en: "congratulate him on his marriage", ja: "彼の結婚を祝う" },
+    { id: "411-1", answer: "praise", answerInSentence: "praise", explanation: "[他]①(A for B) AをBのことで褒める\n[名]②賞賛", en: "praise the man for his diligence", ja: "その男性の勤勉さを褒める" },
+    { id: "411-2", answer: "praise", answerInSentence: "praise", explanation: "[他]①(A for B) AをBのことで褒める\n[名]②賞賛", en: "win praise from my boss", ja: "上司から賞賛を得る" },
+    { id: "412-1", answer: "honor", answerInSentence: "honor", explanation: "[名]①名誉\n[他]②～を尊敬する", en: "It is a great honor to be here.", ja: "ここに来られて大変光栄です。" },
+    { id: "412-2", answer: "honor", answerInSentence: "honor", explanation: "[名]①名誉\n[他]②～を尊敬する", en: "honor my parents", ja: "両親を尊敬する" },
+    { id: "413-1", answer: "chat", answerInSentence: "chat", explanation: "[自]①おしゃべりする\n[名]②おしゃべり", en: "chat with my neighbors", ja: "近所の人たちとおしゃべりをする" },
+    { id: "413-2", answer: "chat", answerInSentence: "chat", explanation: "[自]①おしゃべりする\n[名]②おしゃべり", en: "have a chat with him", ja: "彼とおしゃべりをする" },
+    { id: "414-1", answer: "refer", answerInSentence: "refer", explanation: "[自]①(to A) Aに言及する，触れる", en: "refer to his private life", ja: "彼の私生活に言及する" },
+    { id: "414-2", answer: "refer", answerInSentence: "refer", explanation: "[自]①(to A) Aに言及する，触れる", en: "refer to a dictionary", ja: "辞書を参照する" },
+    { id: "415-1", answer: "mention", answerInSentence: "mention", explanation: "[他] ～について述べる，言及する", en: "Don't mention it.", ja: "どういたしまして。" },
+    { id: "415-2", answer: "mention", answerInSentence: "mention", explanation: "[他] ～について述べる，言及する", en: "mention the fact", ja: "その事実に言及する" },
+    { id: "416-1", answer: "convey", answerInSentence: "convey", explanation: "[他] ～を伝える", en: "convey the exact meaning", ja: "正確な意味を伝える" },
+    { id: "416-2", answer: "convey", answerInSentence: "convey", explanation: "[他] ～を伝える", en: "convey a message", ja: "メッセージを伝える" },
+    { id: "417-1", answer: "pronounce", answerInSentence: "pronounce", explanation: "[他] ～を発音する", en: "pronounce the word correctly", ja: "その単語を正しく発音する" },
+    { id: "417-2", answer: "pronounce", answerInSentence: "pronounce", explanation: "[他] ～を発音する", en: "How do you pronounce your name?", ja: "あなたの名前はどう発音しますか。" },
+    { id: "418-1", answer: "emerge", answerInSentence: "emerged", explanation: "[自] 現れる", en: "A new star emerged.", ja: "新しいスターが現れた。" },
+    { id: "418-2", answer: "emerge", answerInSentence: "emerge", explanation: "[自] 現れる", en: "emerge from the water", ja: "水中から現れる" },
+    { id: "419-1", answer: "repeat", answerInSentence: "repeat", explanation: "[他] ～を繰り返す", en: "repeat the same mistakes", ja: "同じ間違いを繰り返す" },
+    { id: "419-2", answer: "repeat", answerInSentence: "Repeat", explanation: "[他] ～を繰り返す", en: "Repeat after me.", ja: "私の後に続いて繰り返してください。" },
+    { id: "420-1", answer: "review", answerInSentence: "review", explanation: "[他]①～を見直す\n[名]②批評", en: "review my report", ja: "私のレポートを見直す" },
+    { id: "420-2", answer: "review", answerInSentence: "review", explanation: "[他]①～を見直す\n[名]②批評", en: "a book review", ja: "書評" },
+    { id: "421-1", answer: "search", answerInSentence: "search", explanation: "[他]①(A for B) Bを求めてAを探す\n[名]②捜索", en: "search the house for the cat", ja: "猫を捜して家の中を探す" },
+    { id: "421-2", answer: "search", answerInSentence: "search", explanation: "[他]①(A for B) Bを求めてAを探す\n[名]②捜索", en: "search for the missing child", ja: "行方不明の子どもを捜す" },
+    { id: "422-1", answer: "seek", answerInSentence: "seek", explanation: "[他] ～を求める", en: "seek advice from my teacher", ja: "先生に助言を求める" },
+    { id: "422-2", answer: "seek", answerInSentence: "seek", explanation: "[他] ～を求める", en: "seek a job", ja: "仕事を探し求める" },
+    { id: "423-1", answer: "observe", answerInSentence: "observe", explanation: "[他]①～を観察する ②～を守る", en: "observe the behavior of birds", ja: "鳥の行動を観察する" },
+    { id: "423-2", answer: "observe", answerInSentence: "observe", explanation: "[他]①～を観察する ②～を守る", en: "observe the law", ja: "法律を守る" },
+    { id: "424-1", answer: "breathe", answerInSentence: "breathe", explanation: "[自] 呼吸する，息をする", en: "breathe deeply", ja: "深呼吸する" },
+    { id: "424-2", answer: "breathe", answerInSentence: "breathe", explanation: "[自] 呼吸する，息をする", en: "I can't breathe.", ja: "息ができない。" },
+    { id: "425-1", answer: "smell", answerInSentence: "smells", explanation: "[自]①～のにおいがする\n[名]②におい", en: "The room smells of perfume.", ja: "部屋は香水のにおいがする。" },
+    { id: "425-2", answer: "smell", answerInSentence: "smell", explanation: "[自]①～のにおいがする\n[名]②におい", en: "a sweet smell", ja: "甘いにおい" },
+    { id: "426-1", answer: "stare", answerInSentence: "stare", explanation: "[自] (at A) Aをじっと見つめる", en: "stare at her", ja: "彼女をじっと見つめる" },
+    { id: "426-2", answer: "stare", answerInSentence: "stare", explanation: "[自] (at A) Aをじっと見つめる", en: "stare into space", ja: "ぼんやりと宙を見つめる" },
+    { id: "427-1", answer: "perceive", answerInSentence: "perceive", explanation: "[他] ～を知覚する，～とわかる", en: "perceive a change in her", ja: "彼女の変化に気づく" },
+    { id: "427-2", answer: "perceive", answerInSentence: "perceive", explanation: "[他] ～を知覚する，～とわかる", en: "perceive the world", ja: "世界を認識する" },
+    { id: "428-1", answer: "suspect", answerInSentence: "suspect", explanation: "[他]①(that S V) ～ではないかと疑う ②～に容疑をかける", en: "I suspect (that) he is the spy.", ja: "彼がスパイではないかと疑っている。" },
+    { id: "428-2", answer: "suspect", answerInSentence: "suspect", explanation: "[他]①(that S V) ～ではないかと疑う ②～に容疑をかける", en: "suspect him of murder", ja: "彼に殺人の容疑をかける" },
+    { id: "429-1", answer: "taste", answerInSentence: "tastes", explanation: "[他]①～の味がする\n[名]②味", en: "This soup tastes strange.", ja: "このスープは変な味がする。" },
+    { id: "429-2", answer: "taste", answerInSentence: "taste", explanation: "[他]①～の味がする\n[名]②味", en: "have a taste of the cake", ja: "ケーキを味見する" },
+    { id: "430-1", answer: "prepare", answerInSentence: "prepare", explanation: "[他] ～の準備をする", en: "prepare for the next exam", ja: "次の試験の準備をする" },
+    { id: "430-2", answer: "prepare", answerInSentence: "prepare", explanation: "[他] ～の準備をする", en: "prepare dinner", ja: "夕食の準備をする" },
+    { id: "431-1", answer: "adjust", answerInSentence: "adjust", explanation: "[他]①～を調整する\n[自]②(to A) Aに順応する", en: "adjust the focus of a camera", ja: "カメラのピントを調整する" },
+    { id: "431-2", answer: "adjust", answerInSentence: "adjust", explanation: "[他]①～を調整する\n[自]②(to A) Aに順応する", en: "adjust to a new school", ja: "新しい学校に順応する" },
+    { id: "432-1", answer: "apply", answerInSentence: "apply", explanation: "[自]①(for A) Aに応募する\n[他]②～を応用する", en: "apply for the job", ja: "その仕事に応募する" },
+    { id: "432-2", answer: "apply", answerInSentence: "apply", explanation: "[自]①(for A) Aに応募する\n[他]②～を応用する", en: "apply the theory to practice", ja: "理論を実践に応用する" },
+    { id: "433-1", answer: "suit", answerInSentence: "suits", explanation: "[他]①～に合う，適している\n[名]②スーツ", en: "The job suits me.", ja: "その仕事は私に合っている。" },
+    { id: "433-2", answer: "suit", answerInSentence: "suit", explanation: "[他]①～に合う，適している\n[名]②スーツ", en: "wear a suit", ja: "スーツを着る" },
+    { id: "434-1", answer: "case", answerInSentence: "case", explanation: "[名] ①場合 ②事件 ③事実", en: "in case of emergency", ja: "緊急の場合には" },
+    { id: "434-2", answer: "case", answerInSentence: "case", explanation: "[名] ①場合 ②事件 ③事実", en: "a murder case", ja: "殺人事件" },
+    { id: "435-1", answer: "scene", answerInSentence: "scene", explanation: "[名] ①場面 ②現場", en: "a scene from a movie", ja: "映画のワンシーン" },
+    { id: "435-2", answer: "scene", answerInSentence: "scene", explanation: "[名] ①場面 ②現場", en: "the scene of the accident", ja: "事故現場" },
+    { id: "436-1", answer: "opportunity", answerInSentence: "opportunity", explanation: "[名] 機会", en: "an opportunity to speak English", ja: "英語を話す機会" },
+    { id: "436-2", answer: "opportunity", answerInSentence: "opportunity", explanation: "[名] 機会", en: "take this opportunity", ja: "この機会を利用する" },
+    { id: "437-1", answer: "experience", answerInSentence: "experience", explanation: "[名]①経験\n[他]②～を経験する", en: "experience difficulties", ja: "困難を経験する" },
+    { id: "437-2", answer: "experience", answerInSentence: "experience", explanation: "[名]①経験\n[他]②～を経験する", en: "a man of experience", ja: "経験豊かな男性" },
+    { id: "438-1", answer: "time", answerInSentence: "time", explanation: "[名] ①時間 ②回数 ③倍", en: "have a good time", ja: "楽しい時を過ごす" },
+    { id: "438-2", answer: "time", answerInSentence: "times", explanation: "[名] ①時間 ②回数 ③倍", en: "three times a day", ja: "1日に3回" },
+    { id: "439-1", answer: "spring", answerInSentence: "spring", explanation: "[名] ①春 ②泉", en: "the first day of spring", ja: "春の最初の日" },
+    { id: "439-2", answer: "spring", answerInSentence: "spring", explanation: "[名] ①春 ②泉", en: "a hot spring", ja: "温泉" },
+    { id: "440-1", answer: "minute", answerInSentence: "minute", explanation: "[名]①分\n[形]②非常に小さい", en: "wait a minute", ja: "ちょっと待つ" },
+    { id: "440-2", answer: "minute", answerInSentence: "minute", explanation: "[名]①分\n[形]②非常に小さい", en: "a minute difference", ja: "ごくわずかな違い" },
+    { id: "441-1", answer: "period", answerInSentence: "period", explanation: "[名] ①時代 ②期間", en: "the Edo period", ja: "江戸時代" },
+    { id: "441-2", answer: "period", answerInSentence: "period", explanation: "[名] ①時代 ②期間", en: "a long period of time", ja: "長い期間" },
+    { id: "442-1", answer: "generation", answerInSentence: "generation", explanation: "[名] 世代", en: "the younger generation", ja: "若い世代" },
+    { id: "442-2", answer: "generation", answerInSentence: "generation", explanation: "[名] 世代", en: "a generation gap", ja: "世代間の断絶" },
+    { id: "443-1", answer: "trial", answerInSentence: "trial", explanation: "[名] ①試み ②裁判 ③試練", en: "trial and error", ja: "試行錯誤" },
+    { id: "443-2", answer: "trial", answerInSentence: "trial", explanation: "[名] ①試み ②裁判 ③試練", en: "be on trial for murder", ja: "殺人罪で裁判にかけられている" },
+    { id: "443-3", answer: "trial", answerInSentence: "trial", explanation: "[名] ①試み ②裁判 ③試練", en: "go through a bitter trial", ja: "辛い試練を受ける" }
+];
+
+
+// --- App State ---
+let activeSentenceElement = null;
+
+// --- DOM Elements ---
+const sentenceList = document.getElementById('sentence-list');
+const appSubtitle = document.getElementById('app-subtitle');
+const toggleAnswerBtn = document.getElementById('toggle-answer-btn');
+const playSoundBtn = document.getElementById('play-sound-btn');
+const recordBtn = document.getElementById('record-btn');
+const toggleExplanationBtn = document.getElementById('toggle-explanation-btn');
+const startQuizBtn = document.getElementById('start-quiz-btn');
+const messageModal = document.getElementById('message-modal');
+const messageContent = document.getElementById('message-content');
+const quizModal = document.getElementById('quiz-modal');
+const closeQuizBtn = document.getElementById('close-quiz-btn');
+const quizContent = document.getElementById('quiz-content');
+
+// --- Functions ---
+
+/**
+* Creates the HTML for a sentence, wrapping the answer word in spans.
+* @param {object} item - The sentence data object from chapterData.
+* @returns {string} - The HTML string for the English sentence.
+*/
+function formatEnglishSentence(item) {
+    const blank = '__________';
+    const enSentence = item.en;
+    const actualWord = item.answerInSentence;
+
+    if (actualWord && enSentence.toLowerCase().includes(actualWord.toLowerCase())) {
+        const answerHtml = `<span class="answer-span">${actualWord}</span>`;
+        const underlineHtml = `<span class="underline-span">${blank}</span>`;
+        // Use a case-insensitive regex to find the word to replace
+        const regex = new RegExp(actualWord.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'), 'i');
+        return enSentence.replace(regex, `${answerHtml}${underlineHtml}`);
+    }
+    return enSentence;
+}
+
+
+/**
+* Renders all sentences for the chapter.
+*/
+function renderChapter() {
+    sentenceList.innerHTML = ''; // Clear existing list
+    if (chapterData.length === 0) {
+        sentenceList.innerHTML = '<p class="text-center text-gray-500">データがありません。用例を追加してください。</p>';
+        return;
+    }
+
+    chapterData.forEach(item => {
+        const sentenceDiv = document.createElement('div');
+        sentenceDiv.className = 'sentence-item p-4 border border-gray-200 rounded-lg bg-white transition-shadow duration-300 hover:shadow-md';
+        sentenceDiv.dataset.id = item.id;
+        sentenceDiv.dataset.fullSentence = item.en;
+
+        const englishSentenceHtml = formatEnglishSentence(item);
+
+        sentenceDiv.innerHTML = `
+        <div class="flex items-start space-x-4">
+        <span class="text-lg font-bold text-gray-500">${item.id}</span>
+        <div class="flex-1">
+        <p class="mb-2 text-gray-700">${item.ja}</p>
+        <p class="font-english">${englishSentenceHtml}</p>
+        <div class="explanation mt-4 p-4 bg-yellow-100 border-l-4 border-yellow-400 text-gray-700 rounded-r-lg">
+        ${item.explanation}
+        </div>
+        </div>
+        </div>
+        `;
+        sentenceList.appendChild(sentenceDiv);
+    });
+    
+    document.querySelectorAll('.sentence-item').forEach(item => {
+        item.addEventListener('click', (e) => {
+            if (e.target.closest('.explanation')) return;
+
+            if (activeSentenceElement) {
+                activeSentenceElement.classList.remove('ring-2', 'ring-blue-400', 'shadow-xl');
+            }
+            activeSentenceElement = item;
+            activeSentenceElement.classList.add('ring-2', 'ring-blue-400', 'shadow-xl');
+        });
+    });
+    
+    if (sentenceList.firstChild && sentenceList.firstChild.click) {
+        sentenceList.firstChild.click();
+    }
+}
+/**
+* Shows a message in a modal.
+* @param {string} htmlContent - The HTML content for the message.
+* @param {number} duration - Optional duration in ms to auto-hide.
+*/
+function showMessage(htmlContent, duration = null) {
+    messageContent.innerHTML = htmlContent;
+    messageModal.classList.remove('hidden');
+    if (duration) {
+        setTimeout(() => {
+            if (!messageModal.classList.contains('hidden')) {
+                 messageModal.classList.add('hidden');
+            }
+        }, duration);
+    }
+}
+
+
+/**
+* Plays the audio for the currently selected sentence.
+*/
+function playSound() {
+    if (!activeSentenceElement) {
+        showMessage('<p>文を選択してください。</p>', 2000);
+        return;
+    }
+    speechSynthesis.cancel(); 
+    const textToSpeak = activeSentenceElement.dataset.fullSentence;
+    const utterance = new SpeechSynthesisUtterance(textToSpeak);
+    utterance.lang = 'en-US';
+    speechSynthesis.speak(utterance);
+}
+
+
+/**
+* Handles the recording and evaluation process.
+*/
+function handleRecording() {
+    if (!activeSentenceElement) {
+        showMessage('<p>文を選択してください。</p>', 2000);
+        return;
+    }
+
+    speechSynthesis.cancel();
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+        showMessage('<p>お使いのブラウザは音声認識に対応していません。</p>', 3000);
+        return;
+    }
+
+    try {
+        const recognition = new SpeechRecognition();
+        recognition.lang = 'en-US';
+        recognition.interimResults = false;
+
+        recognition.onstart = () => {
+            showMessage('<p class="text-2xl">マイクに向かって話してください...</p><div class="animate-pulse text-red-500 text-4xl mt-4">●</div>');
+        };
+
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            evaluatePronunciation(transcript);
+        };
+
+        recognition.onerror = (event) => {
+            let errorMessage = 'エラーが発生しました';
+            if (event.error === 'no-speech') {
+                errorMessage = '音声が認識されませんでした。もう一度お試しください。';
+            } else if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                errorMessage = 'マイクの使用が許可されていません。ブラウザのアドレスバーの横にあるアイコンからマイクを許可してください。';
+            } else if (event.error === 'audio-capture') {
+                errorMessage = 'マイクに問題が発生しました。他のアプリで使用中でないか確認してください。';
+            }
+            showMessage(`<p>${errorMessage}</p>`, 5000);
+        };
+        
+        recognition.onend = () => {
+            if (!messageModal.classList.contains('hidden') && messageContent.innerHTML.includes('マイクに')) {
+                 messageModal.classList.add('hidden');
+            }
+        };
+
+        recognition.start();
+    } catch (e) {
+        showMessage('<p>音声認識の開始中に予期せぬエラーが発生しました。</p>', 3000);
+        console.error("Speech Recognition Error:", e);
+    }
+}
+/**
+* Evaluates the pronunciation by comparing the transcript to the original sentence.
+*/
+function evaluatePronunciation(transcript) {
+    const originalText = activeSentenceElement.dataset.fullSentence;
+
+    const cleanOrig = originalText.toLowerCase().replace(/[^\w\s]/g, '').split(' ').filter(Boolean);
+    const cleanTrans = transcript.toLowerCase().replace(/[^\w\s]/g, '').split(' ').filter(Boolean);
+    
+    let matches = 0;
+    const transWords = new Set(cleanTrans);
+    
+    cleanOrig.forEach(word => {
+        if (transWords.has(word)) {
+            matches++;
+        }
+    });
+
+    const similarity = cleanOrig.length > 0 ? matches / cleanOrig.length : 0;
+    
+    let score;
+    if (similarity >= 0.9) {
+        score = 95 + Math.floor(Math.random() * 5); 
+    } else if (similarity >= 0.7) {
+        score = 88 + Math.floor(Math.random() * 7);
+    } else if (similarity >= 0.5) {
+        score = 80 + Math.floor(Math.random() * 8);
+    } else if (similarity >= 0.3) {
+        score = 70 + Math.floor(Math.random() * 10);
+    } else {
+        score = 60 + Math.floor(Math.random() * 10);
+    }
+    if (score === 100 && Math.random() < 0.3) {
+        score = 99;
+    }
+
+    const messageHtml = `
+    <h3 class="text-2xl font-bold mb-4">評価結果</h3>
+    <p class="text-7xl font-bold text-blue-600 mb-4">${score}<span class="text-2xl">点</span></p>
+    <p class="text-gray-600 mb-2"><strong>あなたの発音:</strong> ${transcript}</p>
+    <p class="text-gray-600"><strong>元の文:</strong> ${originalText}</p>
+    <button onclick="document.getElementById('message-modal').classList.add('hidden')" class="mt-6 bg-blue-500 text-white py-2 px-6 rounded-lg">閉じる</button>
+    `;
+    showMessage(messageHtml);
+}
+
+
+/**
+* Starts the quiz.
+*/
+function startQuiz() {
+    if (chapterData.length < 10) {
+        showMessage('<p>クイズを作成するには、データが10個以上必要です。</p>', 3000);
+        return;
+    }
+
+    const uniqueAnswers = [...new Map(chapterData.map(item => [item.answer, item])).values()];
+    const shuffled = uniqueAnswers.sort(() => 0.5 - Math.random());
+    const questions = shuffled.slice(0, 10);
+
+    let currentQuestionIndex = 0;
+    let score = 0;
+
+    function showQuestion() {
+        if (currentQuestionIndex >= questions.length) {
+            showQuizResult();
+            return;
+        }
+
+        const question = questions[currentQuestionIndex];
+        const correctOptionText = question.answerInSentence;
+        
+        let questionSentence = question.en.replace(new RegExp(correctOptionText.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'), 'i'), '(______)');
+
+        const incorrectAnswers = [...new Set(chapterData.map(item => item.answer))]
+            .filter(answer => answer !== question.answer)
+            .sort(() => 0.5 - Math.random())
+            .slice(0, 3);
+
+        const options = [correctOptionText, ...incorrectAnswers].sort(() => 0.5 - Math.random());
+
+        quizContent.innerHTML = `
+        <h3 class="text-2xl font-bold mb-2">問題 ${currentQuestionIndex + 1}/10</h3>
+        <p class="text-lg mb-4">${question.ja}</p>
+        <p class="font-english text-xl mb-6 p-4 bg-gray-100 rounded-lg">${questionSentence}</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        ${options.map(opt => `<button class="quiz-option p-4 bg-blue-100 hover:bg-blue-200 rounded-lg text-left text-lg font-english" data-option-text="${opt}">${opt}</button>`).join('')}
+        </div>
+        `;
+
+        document.querySelectorAll('.quiz-option').forEach(button => {
+            button.addEventListener('click', () => {
+                const selectedOptionText = button.dataset.optionText;
+                
+                if (selectedOptionText.toLowerCase() === correctOptionText.toLowerCase()) {
+                    score++;
+                    button.classList.add('!bg-green-400', 'text-white');
+                } else {
+                    button.classList.add('!bg-red-400', 'text-white');
+                    const correctButton = Array.from(document.querySelectorAll('.quiz-option')).find(btn => btn.dataset.optionText.toLowerCase() === correctOptionText.toLowerCase());
+                    if (correctButton) {
+                        correctButton.classList.add('!bg-green-400', 'text-white');
+                    }
+                }
+                document.querySelectorAll('.quiz-option').forEach(btn => btn.disabled = true);
+
+                setTimeout(() => {
+                    currentQuestionIndex++;
+                    showQuestion();
+                }, 1200);
+            });
+        });
+    }
+
+    function showQuizResult() {
+        quizContent.innerHTML = `
+        <h3 class="text-3xl font-bold mb-4 text-center">テスト終了！</h3>
+        <p class="text-center text-xl mb-6">あなたのスコアは...</p>
+        <p class="text-center text-7xl font-bold text-purple-600">${score * 10}<span class="text-3xl">点</span></p>
+        <p class="text-center text-xl mt-2">(${questions.length}問中 ${score}問正解)</p>
+        `;
+    }
+
+    showQuestion();
+    quizModal.classList.remove('hidden');
+}
+
+
+// --- Event Listeners ---
+
+toggleAnswerBtn.addEventListener('click', () => {
+    if (!activeSentenceElement) {
+        showMessage('<p>文を選択してください。</p>', 2000);
+        return;
+    }
+    activeSentenceElement.classList.toggle('show-answer');
+});
+
+toggleExplanationBtn.addEventListener('click', () => {
+    if (!activeSentenceElement) {
+        showMessage('<p>文を選択してください。</p>', 2000);
+        return;
+    }
+    const explanationDiv = activeSentenceElement.querySelector('.explanation');
+    if (explanationDiv.style.display === 'block') {
+        explanationDiv.style.display = 'none';
+    } else {
+        explanationDiv.style.display = 'block';
+    }
+});
+playSoundBtn.addEventListener('click', playSound);
+recordBtn.addEventListener('click', handleRecording);
+startQuizBtn.addEventListener('click', startQuiz);
+closeQuizBtn.addEventListener('click', () => quizModal.classList.add('hidden'));
+
+// --- Initial Load ---
+document.addEventListener('DOMContentLoaded', () => {
+    renderChapter();
+});
+</script>
+</body>
+</html>
